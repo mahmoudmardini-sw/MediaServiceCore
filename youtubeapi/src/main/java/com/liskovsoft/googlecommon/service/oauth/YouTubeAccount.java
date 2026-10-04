@@ -108,13 +108,16 @@ public class YouTubeAccount implements Account {
     public boolean equals(Object obj) {
         if (obj instanceof YouTubeAccount) {
             YouTubeAccount account = (YouTubeAccount) obj;
-            String email = account.getEmail();
-            String myEmail = getEmail();
+            String email = normalizeEmail(account.getEmail());
+            String myEmail = normalizeEmail(getEmail());
 
             // MOD: The email is the stable account identifier. When both accounts have it,
-            // treat a matching email as the same account regardless of name/channel differences,
-            // so re-fetched accounts merge instead of creating duplicate entries.
-            if (email != null && myEmail != null && Helpers.equals(email, myEmail)) {
+            // treat a matching email as the same account so re-fetched accounts merge
+            // instead of creating duplicate entries. Scoped to the same page/channel:
+            // different brand channels under one login must stay distinct.
+            if (email != null && myEmail != null && email.equals(myEmail)
+                    && Helpers.equals(account.getPageIdToken(), getPageIdToken())
+                    && Helpers.equals(account.getChannelName(), getChannelName())) {
                 return true;
             }
 
@@ -125,13 +128,36 @@ public class YouTubeAccount implements Account {
             boolean tokenEquals = Helpers.equals(token, getRefreshToken());
             boolean pageIdEquals = Helpers.equals(pageId, getPageIdToken());
             boolean nameEquals = Helpers.equals(name, getName());
-            boolean emailEquals = email == null || getEmail() == null || Helpers.equals(email, getEmail());
+            boolean emailEquals = email == null || myEmail == null || email.equals(myEmail);
             boolean channelEquals = channel == null || getChannelName() == null || Helpers.equals(channel, getChannelName());
 
             return (tokenEquals && pageIdEquals) || (nameEquals && emailEquals && channelEquals);
         }
 
         return super.equals(obj);
+    }
+
+    @Override
+    public int hashCode() {
+        // Consistent with equals: same normalized email + page/channel scope.
+        String email = normalizeEmail(getEmail());
+        if (email != null) {
+            int result = email.hashCode();
+            result = 31 * result + (getPageIdToken() != null ? getPageIdToken().hashCode() : 0);
+            result = 31 * result + (getChannelName() != null ? getChannelName().hashCode() : 0);
+            return result;
+        }
+        String token = getRefreshToken();
+        return token != null ? token.hashCode() : 0;
+    }
+
+    private static String normalizeEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+
+        String normalized = email.trim().toLowerCase(java.util.Locale.ROOT);
+        return normalized.isEmpty() ? null : normalized;
     }
 
     public String getChannelName() {
