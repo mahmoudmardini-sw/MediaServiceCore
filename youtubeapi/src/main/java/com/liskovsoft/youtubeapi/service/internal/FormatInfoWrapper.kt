@@ -38,7 +38,9 @@ internal object FormatInfoWrapper {
         //AppClient.TV_SIMPLY, // hangs?
         //AppClient.ANDROID_SDK_LESS, // doesn't require pot (hangs on Cronet!)
     )
+    @Volatile
     private var mRecentClient: Pair<AppClient, ProviderType>? = null
+    @Volatile
     private var mNextClient: Pair<AppClient, ProviderType>? = null
     private var mIsUnplayable: Boolean = false
 
@@ -216,6 +218,9 @@ internal object FormatInfoWrapper {
     }
 
     private fun switchNextClientInt() {
+        // MOD: Advance from the pending value, not the last successful one: consecutive
+        // switches without an intervening success must still walk the client list
+        // instead of pinning the same client.
         mNextClient = Helpers.getNextValue(CLIENT_LIST, mNextClient ?: mRecentClient)
     }
 
